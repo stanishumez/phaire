@@ -1,0 +1,80 @@
+# Langfuse — observabilité LLM (auto-hébergé, Phase 0)
+# Toutes les traces LLM du demo agent atterrissent ici.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse
+  namespace: platform
+  labels:
+    app: langfuse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langfuse
+  template:
+    metadata:
+      labels:
+        app: langfuse
+    spec:
+      containers:
+        - name: langfuse
+          image: langfuse/langfuse:2
+          ports:
+            - containerPort: 3000
+          env:
+            - name: DATABASE_URL
+              value: "postgresql://postgres:changeme-phase0@postgres:5432/langfuse"
+            - name: NEXTAUTH_URL
+              value: "http://langfuse.platform.svc.cluster.local:3000"
+            - name: NEXTAUTH_SECRET
+              value: "phase0-nextauth-secret-replace-in-prod"
+            - name: SALT
+              value: "phase0-salt-replace-in-prod"
+            # Seed initial project + API keys so agents can write traces without UI login
+            - name: LANGFUSE_INIT_ORG_ID
+              value: "phaire"
+            - name: LANGFUSE_INIT_ORG_NAME
+              value: "Phaire Phase 0"
+            - name: LANGFUSE_INIT_PROJECT_ID
+              value: "demo"
+            - name: LANGFUSE_INIT_PROJECT_NAME
+              value: "demo-agent"
+            - name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY
+              value: "pk-lf-phaire-phase0"
+            - name: LANGFUSE_INIT_PROJECT_SECRET_KEY
+              value: "sk-lf-phaire-phase0"
+            - name: LANGFUSE_INIT_USER_EMAIL
+              value: "admin@phaire.local"
+            - name: LANGFUSE_INIT_USER_NAME
+              value: "admin"
+            - name: LANGFUSE_INIT_USER_PASSWORD
+              value: "admin-phase0"
+            - name: HOSTNAME
+              value: "0.0.0.0"
+          readinessProbe:
+            httpGet:
+              path: /api/public/health
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 768Mi
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse
+  namespace: platform
+spec:
+  selector:
+    app: langfuse
+  ports:
+    - port: 3000
+      targetPort: 3000

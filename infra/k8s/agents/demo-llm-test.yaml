@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo-llm-test
+  namespace: agents
+spec:
+  serviceAccountName: demo-agent
+  restartPolicy: Never
+  containers:
+    - name: demo
+      image: curlimages/curl:latest
+      command:
+        - sh
+        - -c
+        - |
+          until curl -sf http://litellm.platform.svc.cluster.local:4000/health > /dev/null 2>&1; do
+            sleep 2
+          done
+
+          PROMPT='{"messages":[{"role":"user","content":"En une phrase : quest-ce quune LLM gateway ?"}]}'
+
+          echo "==> Appel Gemini Flash via LiteLLM..."
+          RESP=$(curl -s http://litellm.platform.svc.cluster.local:4000/chat/completions \
+            -H "Content-Type: application/json" \
+            --data-raw "{\"model\":\"gemini-flash\",\"messages\":[{\"role\":\"user\",\"content\":\"En une phrase : qu est-ce qu une LLM gateway ?\"}]}")
+          echo "$RESP" | grep -o '"content":"[^"]*"' | head -1 | cut -d'"' -f4
+
+          echo ""
+          echo "==> Appel Ollama gemma3 via LiteLLM..."
+          RESP=$(curl -s http://litellm.platform.svc.cluster.local:4000/chat/completions \
+            -H "Content-Type: application/json" \
+            --data-raw "{\"model\":\"local\",\"messages\":[{\"role\":\"user\",\"content\":\"En une phrase : qu est-ce qu une LLM gateway ?\"}]}")
+          echo "$RESP" | grep -o '"content":"[^"]*"' | head -1 | cut -d'"' -f4
+
+          echo ""
+          echo "Les deux appels ont transite par LiteLLM. Aucun agent ne connait les cles API."

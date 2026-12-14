@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: console-db-init
+  namespace: platform
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              PG_URL="postgresql://postgres:changeme-phase0@postgres:5432/postgres"
+              until psql "$PG_URL" -c "SELECT 1" > /dev/null 2>&1; do
+                echo "Waiting for PostgreSQL..."
+                sleep 2
+              done
+              echo "PostgreSQL ready."
+              EXISTS=$(psql "$PG_URL" -tAc "SELECT 1 FROM pg_database WHERE datname='console'")
+              if [ "$EXISTS" = "1" ]; then
+                echo "Database 'console' already exists."
+              else
+                psql "$PG_URL" -c "CREATE DATABASE console;"
+                echo "Database 'console' created."
+              fi

@@ -1,0 +1,79 @@
+# console-backend — Phase 1
+# Secrets créés hors manifeste via :
+#   kubectl create secret generic console-backend-secrets -n platform \
+#     --from-literal=POSTGRES_PASSWORD=$(kubectl get secret postgres-root -n platform \
+#       -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d) \
+#     --from-literal=ADMIN_BOOTSTRAP_PASSWORD="{noop}$(openssl rand -base64 16)"
+#
+#   kubectl create secret generic n8n-api-token -n platform \
+#     --from-literal=token=$(openssl rand -hex 32)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: console-backend
+  namespace: platform
+  labels:
+    app: console-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: console-backend
+  template:
+    metadata:
+      labels:
+        app: console-backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/stanishumez/console-backend:phase1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres.platform.svc.cluster.local:5432/console"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: console-backend-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ADMIN_BOOTSTRAP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: console-backend-secrets
+                  key: ADMIN_BOOTSTRAP_PASSWORD
+            - name: RP_ID
+              value: "console.phaire.example.com"
+            - name: ALLOWED_ORIGINS
+              value: "https://console.phaire.example.com"
+            - name: PHAIRE_N8N_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: n8n-api-token
+                  key: token
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: console-backend
+  namespace: platform
+spec:
+  selector:
+    app: console-backend
+  ports:
+    - port: 8080
+      targetPort: 8080

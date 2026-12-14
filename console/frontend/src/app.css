@@ -1,0 +1,221 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@variant dark (&:where(.dark, .dark *));
+
+/*
+ * Charte Phaire — « papier & encre »
+ * Source de vérité : docs/design-system.md (v1.2)
+ *
+ * Clair (papier)  : surfaces chaudes crème (#F7F4F1, #FFFFFF), textes encre
+ *                   froide (#20233A). C'est le monde des fonds paper art.
+ * Sombre (encre)  : le texte du clair devient la surface — fonds #14172A /
+ *                   #20233A, textes papier. Même hue, même personnalité.
+ * Primaire violet : #625FA1 — réservé aux éléments interactifs (actions,
+ *                   liens, navigation active, focus). Jamais décoratif.
+ * Or désaturé     : décisions en attente (HITL) uniquement.
+ * Statuts         : sauge (opérationnel) · ocre (risque) · brique (danger).
+ * Données         : JetBrains Mono, chiffres tabulaires.
+ *
+ * La rampe `gray-*` porte l'encre ; `.light` l'inverse vers le papier.
+ * Les rampes indigo/emerald/red/orange/amber/blue/violet/cyan sont
+ * remappées vers la palette : les routes existantes en héritent.
+ */
+
+@theme {
+  /* Rampe encre (thème sombre canonique) — hue de #20233A */
+  --color-gray-50:  #f4f4f7;
+  --color-gray-100: #ecedf1;
+  --color-gray-200: #dee0e7;
+  --color-gray-300: #cdd0da;
+  --color-gray-400: #b4b8c6;
+  --color-gray-500: #9ba0b1;
+  --color-gray-600: #565b76;
+  --color-gray-700: #3c405a;
+  --color-gray-800: #2e3149;
+  --color-gray-900: #20233a;
+  --color-gray-950: #14172a;
+
+  /* Couches papier (illustrations, surfaces spéciales) */
+  --color-paper-1: #ebe6e3;
+  --color-paper-2: #d9d8da;
+  --color-paper-3: #c1c6d2;
+  --color-paper-4: #a9aebb;
+
+  /* Primaire violet — éléments interactifs uniquement */
+  --color-brand: #625fa1;
+  --color-brand-dim: #514d90;     /* hover (clair), pressed */
+  --color-brand-strong: #8b88c3;  /* variante claire, hover (sombre) */
+  --color-brand-ink: #ffffff;     /* texte posé sur fond primaire */
+  --color-brand-fg: #8b88c3;      /* primaire lisible en texte — adaptatif */
+
+  /* Or désaturé — décisions en attente (HITL) uniquement */
+  --color-gold: #c2a05c;
+  --color-gold-fg: #cbad6d;       /* adaptatif (voir :root.light) */
+
+  /* Remaps sémantiques : les routes utilisent ces rampes Tailwind */
+  --color-indigo-200: #c7c6e4;
+  --color-indigo-300: #a9a7d4;
+  --color-indigo-400: #8b88c3;
+  --color-indigo-500: #514d90;
+  --color-indigo-600: #625fa1;
+  --color-indigo-900: #3b3870;
+  --color-indigo-950: #2e2c58;
+
+  /* Sauge — opérationnel, conforme */
+  --color-emerald-300: #a9c8b2;
+  --color-emerald-400: #8fb69a;
+  --color-emerald-500: #7ba487;
+  --color-emerald-600: #4f7a5c; /* fond de bouton : ≥ 4,5:1 avec texte blanc */
+  --color-emerald-700: #3f6b4e;
+  --color-emerald-900: #2e4636;
+
+  /* Brique — danger, kill switch, rejet */
+  --color-red-300: #da9295;
+  --color-red-400: #c96a6e;
+  --color-red-500: #b5484d;
+  --color-red-600: #9e3a40;
+  --color-red-700: #8a3237;
+  --color-red-900: #5c2326;
+  --color-red-950: #43181a;
+
+  /* Ocre — risque élevé */
+  --color-orange-300: #d9b36e;
+  --color-orange-400: #c99a4b;
+  --color-orange-500: #b98a3b;
+  --color-orange-600: #9a7331;
+  --color-orange-700: #7a5e28;
+  --color-orange-800: #6b5223;
+
+  /* Or désaturé (rampe amber historique → HITL) */
+  --color-amber-400: #cbad6d;
+  --color-amber-500: #c2a05c;
+  --color-amber-900: #574522;
+
+  /* Bleu ardoise — information */
+  --color-blue-400: #8b95b5;
+  --color-blue-500: #6e7a9e;
+  --color-blue-700: #4a5578;
+  --color-blue-900: #333b57;
+  --color-violet-400: #a9a7d4;
+  --color-violet-500: #8b88c3;
+  --color-violet-600: #625fa1;
+  --color-cyan-400: #93a3bd;
+  --color-cyan-500: #7a8cab;
+  --color-purple-400: #a9a7d4;
+  --color-purple-500: #8b88c3;
+
+  /* Sauge (rampe green historique) et or (rampe yellow historique) */
+  --color-green-300: #a9c8b2;
+  --color-green-400: #8fb69a;
+  --color-green-500: #7ba487;
+  --color-green-600: #4f7a5c;
+  --color-green-800: #3f6b4e;
+  --color-green-950: #22352a;
+  --color-yellow-300: #cbad6d;
+  --color-yellow-500: #c2a05c;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
+
+  --shadow-diffuse: 0 8px 24px rgb(32 35 58 / 0.08);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Default: dark (covers the no-JS case) */
+:root {
+  color-scheme: dark;
+
+  /* En sombre, le « blanc » des textes est le papier */
+  --color-white: #f7f4f1;
+}
+
+:root.light {
+  color-scheme: light;
+
+  /* Monde papier : surfaces chaudes crème, textes encre froide */
+  --color-gray-50:  #20233a;
+  --color-gray-100: #262a42;
+  --color-gray-200: #2c3048;
+  --color-gray-300: #3a3e56;
+  --color-gray-400: #4c516a;
+  --color-gray-500: #646a7e;   /* texte secondaire — ≥ 4,5:1 sur papier */
+  --color-gray-600: #9ba0b1;   /* faible — jamais en texte */
+  --color-gray-700: #d4d0cc;   /* bordure appuyée */
+  --color-gray-800: #e6e2df;   /* bordure, hover */
+  --color-gray-900: #ffffff;   /* surface (cartes) */
+  --color-gray-950: #f7f4f1;   /* fond */
+
+  /* text-white → encre pour titres et contenus */
+  --color-white: #20233a;
+
+  /* Primaire et or lisibles sur papier */
+  --color-brand-fg: #625fa1;
+  --color-gold-fg: #8a6d2f;
+
+  /* Nuances -300/-400 : versions encre pour rester ≥ 4,5:1 en texte sur papier.
+     Les routes écrites pour le thème sombre (text-*-400) restent lisibles telles
+     quelles ; les remplissages (-500, tints /10) ne bougent pas ou peu. */
+  --color-emerald-300: #4a7156;
+  --color-emerald-400: #426a4f;
+  --color-amber-400: #77602c;
+  --color-amber-500: #6b5627;
+  --color-orange-300: #96702a;
+  --color-orange-400: #8a6420;
+  --color-red-300: #9e3a40;
+  --color-red-400: #93353b;
+  --color-blue-400: #46527a;
+  --color-blue-500: #3e4a6e;
+  --color-cyan-400: #45536e;
+  --color-cyan-500: #3d4a63;
+  --color-violet-400: #514d90;
+  --color-indigo-300: #514d90;
+  --color-indigo-400: #625fa1;
+  --color-purple-400: #514d90;
+  --color-green-300: #4a7156;
+  --color-green-400: #426a4f;
+  --color-green-800: #b7ccbd;
+  --color-green-950: #e2ece5;
+  --color-yellow-300: #8a6d2f;
+}
+
+/* Restore white text on solid colored button backgrounds */
+:root.light .bg-indigo-600,
+:root.light .bg-indigo-500,
+:root.light .bg-emerald-600,
+:root.light .bg-emerald-500,
+:root.light .bg-violet-600,
+:root.light .bg-red-600,
+:root.light .bg-red-500,
+:root.light .bg-brand,
+:root.light .bg-brand-dim {
+  --color-white: #ffffff;
+}
+
+body {
+  background-color: var(--color-gray-950);
+  color: var(--color-gray-100);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv05", "cv11"; /* Inter : l minuscule à empattement, a simple */
+}
+
+/* Focus visible : anneau primaire, cohérent sur toute la console */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(98 95 161 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

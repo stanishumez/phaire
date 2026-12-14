@@ -1,0 +1,102 @@
+# mcp-gateway — Phase 1
+# Les outils ne sont plus dans config.json : le gateway lit le registre de la console
+# (GET /api/gateway/tool-registry, ADR-012). Déclarer chaque outil dans la console
+# (/tools) avec son URL upstream et, si besoin, l'emplacement OpenBao du secret.
+# Ordre de déploiement : OPA (politique ADR-012) → console (migration V11) → gateway.
+#
+# Secret créé hors manifeste via :
+#   kubectl create secret generic mcp-gateway-config -n platform \
+#     --from-literal=config.json='{
+#       "opaUrl": "http://opa.platform.svc.cluster.local:8181",
+#       "openBaoUrl": "http://openbao.platform.svc.cluster.local:8200",
+#       "openBaoToken": "<BAO_ROOT_TOKEN>",
+#       "consoleUrl": "http://console-backend.platform.svc.cluster.local:8080"
+#     }'
+#
+# Valeurs des outils démo à saisir dans la console (anciennement dans config.json) :
+#   text__echo   upstream http://mock-mcp-server.platform.svc.cluster.local:3200/mcp
+#   data__query  idem, secret : secret/data/mock-db / clé token / paramètre _auth_token
+#   admin__purge idem, HITL par défaut
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-gateway
+  namespace: platform
+  labels:
+    app: mcp-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-gateway
+  template:
+    metadata:
+      labels:
+        app: mcp-gateway
+    spec:
+      containers:
+        - name: mcp-gateway
+          image: ghcr.io/stanishumez/mcp-gateway:phase1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3100
+          env:
+            - name: CONFIG_PATH
+              value: /etc/gateway/config.json
+            - name: LOG_LEVEL
+              value: info
+            - name: LANGFUSE_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-gateway-secrets
+                  key: LANGFUSE_PUBLIC_KEY
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-gateway-secrets
+                  key: LANGFUSE_SECRET_KEY
+            - name: LANGFUSE_BASE_URL
+              value: "http://langfuse.platform.svc.cluster.local:3000"
+            - name: TOOL_REGISTRY_REFRESH_SECONDS
+              value: "5"
+            - name: TOOL_REGISTRY_MAX_STALENESS_SECONDS
+              value: "60"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/gateway
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3100
+            periodSeconds: 10
+          # Ready = registre d'outils chargé et frais (≤ 60 s) — ADR-012
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3100
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 50m
+            limits:
+              memory: 256Mi
+              cpu: 200m
+      volumes:
+        - name: config
+          secret:
+            secretName: mcp-gateway-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway
+  namespace: platform
+spec:
+  selector:
+    app: mcp-gateway
+  ports:
+    - port: 3100
+      targetPort: 3100

@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: demo-mcp
+  namespace: agents
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: demo-agent
+      restartPolicy: Never
+      containers:
+        - name: agent
+          image: phaire/demo-agent:phase0
+          imagePullPolicy: Never
+          command: ["python", "agent_mcp.py"]
+          env:
+            - name: MCP_GATEWAY_URL
+              value: "http://mcp-gateway.platform.svc.cluster.local:3100/mcp"

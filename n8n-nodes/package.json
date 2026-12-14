@@ -1,0 +1,35 @@
+{
+  "name": "n8n-nodes-phaire",
+  "version": "0.1.0",
+  "description": "n8n custom nodes for Phaire — governed AI agent integration",
+  "keywords": ["n8n-community-node-package"],
+  "license": "Apache-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepublishOnly": "npm run build"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/PhaireApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Phaire/RegisterAgent.node.js",
+      "dist/nodes/Phaire/AgentContext.node.js",
+      "dist/nodes/Phaire/ToolCall.node.js",
+      "dist/nodes/Phaire/LlmCompletion.node.js",
+      "dist/nodes/Phaire/HitlRequest.node.js",
+      "dist/nodes/Phaire/GovernanceEvent.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.0.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

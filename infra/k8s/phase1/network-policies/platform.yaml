@@ -1,0 +1,102 @@
+# Namespace platform — politiques zero-trust Phase 1
+# Pas de default-deny sur platform (les pods platform ont besoin d'accès internet sortant :
+# LiteLLM → Gemini API, OpenBao → Kubernetes API pour auth). Les règles ci-dessous
+# contrôlent l'ingress vers platform.
+#
+# MIGRATION : l'ancienne règle large « allow-ingress-from-agents » (tout pod platform
+# joignable depuis agents) est remplacée par trois règles ciblées. kubectl apply ne
+# supprime pas l'ancienne — la retirer explicitement, sinon elle reste effective :
+#   kubectl delete networkpolicy allow-ingress-from-agents -n platform
+
+# Communication intra-namespace (ex. console-backend → postgres, mcp-gateway → openbao)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-intra-platform
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# Ingress depuis le namespace agents — UNIQUEMENT les points d'entrée gouvernés.
+# Un agent ne joint ni la console (endpoints internes sans JWT), ni OPA (API REST
+# d'écriture de politiques), ni Langfuse (falsification de traces), ni Postgres,
+# ni les serveurs MCP upstream (contournement du MCP Gateway).
+#   - mcp-gateway :3100  outils MCP
+#   - litellm     :4000  appels LLM
+#   - openbao     :8200  secrets propres à l'agent (auth Kubernetes, rôle par ServiceAccount)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-agents-mcp-gateway
+  namespace: platform
+spec:
+  podSelector:
+    matchLabels:
+      app: mcp-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+      ports:
+        - port: 3100
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-agents-litellm
+  namespace: platform
+spec:
+  podSelector:
+    matchLabels:
+      app: litellm
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+      ports:
+        - port: 4000
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-agents-openbao
+  namespace: platform
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+      ports:
+        - port: 8200
+          protocol: TCP
+---
+# Ingress depuis Traefik (kube-system) — routage Ingress TLS vers console-frontend et langfuse
+# Sans cette règle, Traefik ne peut pas atteindre les pods platform malgré les Ingress configurés.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-traefik
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system

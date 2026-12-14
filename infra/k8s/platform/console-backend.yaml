@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: console-backend
+  namespace: platform
+  labels:
+    app: console-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: console-backend
+  template:
+    metadata:
+      labels:
+        app: console-backend
+    spec:
+      containers:
+        - name: backend
+          image: phaire/console-backend:phase0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres.platform.svc.cluster.local:5432/console"
+            - name: POSTGRES_PASSWORD
+              value: "changeme-phase0"
+            - name: RP_ID
+              value: "localhost"
+            - name: ALLOWED_ORIGINS
+              value: "http://localhost:8888,http://localhost:5173,http://console.platform.svc.cluster.local"
+            - name: ADMIN_BOOTSTRAP_PASSWORD
+              value: "{noop}changeme-phase0"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: console-backend
+  namespace: platform
+spec:
+  selector:
+    app: console-backend
+  ports:
+    - port: 8080
+      targetPort: 8080

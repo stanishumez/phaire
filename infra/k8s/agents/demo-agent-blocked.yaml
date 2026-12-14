@@ -1,0 +1,20 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: demo-agent-blocked
+  namespace: agents
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: demo-agent
+      restartPolicy: Never
+      containers:
+        - name: agent
+          image: phaire/demo-agent:phase0
+          imagePullPolicy: Never
+          env:
+            - name: MODEL
+              value: "gpt-4o"
+            - name: PROMPT
+              value: "En une phrase : qu'est-ce qu'une LLM gateway ?"

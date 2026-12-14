@@ -1,0 +1,404 @@
+version: '3'
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  # ── Cluster ──────────────────────────────────────────────────────────────────
+
+  cluster:up:
+    desc: Create cluster + apply namespaces and NetworkPolicies
+    cmds:
+      - task: _cluster:create
+      - task: infra:namespaces
+      - task: infra:network-policies
+
+  cluster:down:
+    desc: Delete local k3s cluster
+    cmds:
+      - k3d cluster delete phaire
+
+  cluster:status:
+    desc: Show cluster and node status
+    cmds:
+      - k3d cluster list
+      - kubectl get nodes -o wide
+
+  cluster:reset:
+    desc: Destroy and recreate the cluster from scratch
+    cmds:
+      - task: cluster:down
+      - task: cluster:up
+
+  _cluster:create:
+    internal: true
+    cmds:
+      - k3d cluster create --config infra/k3d-config.yaml
+      - kubectl wait --for=condition=ready node --all --timeout=90s
+    status:
+      - k3d cluster list | grep -q phaire
+
+  # ── Infrastructure de base ───────────────────────────────────────────────────
+
+  infra:namespaces:
+    desc: Apply namespace manifests
+    cmds:
+      - kubectl apply -f infra/k8s/namespaces/namespaces.yaml
+
+  infra:network-policies:
+    desc: Apply NetworkPolicies (zero-trust agents namespace)
+    cmds:
+      - kubectl apply -f infra/k8s/network-policies/
+
+  infra:status:
+    desc: Show namespaces and NetworkPolicies
+    cmds:
+      - kubectl get namespaces -l app.kubernetes.io/part-of=phaire
+      - echo ""
+      - kubectl get networkpolicies -n agents
+      - echo ""
+      - kubectl get networkpolicies -n platform
+
+  # ── Helm repos ───────────────────────────────────────────────────────────────
+
+  helm:repos:
+    desc: Add required Helm repositories
+    cmds:
+      - helm repo add openbao https://openbao.github.io/openbao-helm
+      - helm repo update
+    status:
+      - helm repo list | grep -q openbao
+
+  # ── OpenBao (Sprint 1) ───────────────────────────────────────────────────────
+
+  deploy:openbao:
+    desc: Deploy OpenBao via Helm into platform namespace
+    deps: [helm:repos]
+    cmds:
+      - kubectl apply -f infra/k8s/platform/openbao-rbac.yaml
+      - helm upgrade --install openbao openbao/openbao
+          --namespace platform
+          --values infra/helm/openbao/values.yaml
+          --wait --timeout 120s
+    status:
+      - helm status openbao -n platform | grep -q deployed
+
+  deploy:postgres:
+    desc: Deploy PostgreSQL into platform namespace
+    cmds:
+      - kubectl apply -f infra/k8s/platform/postgres.yaml
+      - kubectl wait deployment/postgres -n platform
+          --for=condition=available --timeout=90s
+
+  openbao:configure:
+    desc: Configure OpenBao (Kubernetes auth + database secrets engine + roles)
+    cmds:
+      - kubectl cp infra/scripts/openbao-configure.sh platform/openbao-0:/tmp/configure.sh
+      - kubectl exec -n platform openbao-0 -- sh /tmp/configure.sh
+
+  openbao:status:
+    desc: Show OpenBao pod status and auth methods
+    cmds:
+      - kubectl get pods -n platform -l app.kubernetes.io/name=openbao
+      - echo ""
+      - kubectl exec -n platform openbao-0 --
+          env BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=root
+          bao auth list
+      - echo ""
+      - kubectl exec -n platform openbao-0 --
+          env BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=root
+          bao secrets list
+
+  # ── Demo agent (Sprint 1) ────────────────────────────────────────────────────
+
+  demo:sa:
+    desc: Create demo-agent ServiceAccount in agents namespace
+    cmds:
+      - kubectl apply -f infra/k8s/agents/demo-sa.yaml
+
+  demo:secret:
+    desc: "Test bout-en-bout : pod ephemere obtient un credential PostgreSQL dynamique"
+    deps: [demo:sa]
+    cmds:
+      - kubectl delete pod demo-secret-test -n agents --ignore-not-found=true
+      - kubectl apply -f infra/k8s/agents/demo-secret-test.yaml
+      - |
+        for i in $(seq 30); do
+          phase=$(kubectl get pod demo-secret-test -n agents -o jsonpath='{.status.phase}' 2>/dev/null)
+          if echo "$phase" | grep -qE 'Running|Succeeded|Failed'; then break; fi
+          sleep 2
+        done
+      - kubectl logs -n agents demo-secret-test
+      - kubectl delete pod demo-secret-test -n agents --ignore-not-found=true
+
+  # ── Sprint 1 complet ─────────────────────────────────────────────────────────
+
+  sprint1:
+    desc: Déployer et configurer tout le stack Sprint 1 (OpenBao + PostgreSQL)
+    cmds:
+      - task: deploy:postgres
+      - task: deploy:openbao
+      - task: openbao:configure
+      - task: demo:sa
+
+  # ── LiteLLM (Sprint 2) ───────────────────────────────────────────────────────
+
+  deploy:litellm:secret:
+    desc: "Créer le Secret Kubernetes — usage : GEMINI_API_KEY=xxx task deploy:litellm:secret"
+    cmds:
+      - |
+        if [ -z "$GEMINI_API_KEY" ]; then
+          echo "ERREUR : variable GEMINI_API_KEY non définie."
+          echo "Usage : GEMINI_API_KEY=votre-cle task deploy:litellm:secret"
+          exit 1
+        fi
+        kubectl create secret generic litellm-api-keys \
+          --namespace=platform \
+          --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY" \
+          --dry-run=client -o yaml | kubectl apply -f -
+        echo "Secret litellm-api-keys appliqué dans platform."
+
+  deploy:litellm:
+    desc: Déployer LiteLLM dans platform (nécessite deploy:litellm:secret au préalable)
+    cmds:
+      - kubectl apply -f infra/k8s/platform/litellm-config.yaml
+      - kubectl apply -f infra/k8s/platform/litellm.yaml
+      - kubectl wait deployment/litellm -n platform
+          --for=condition=available --timeout=120s
+
+  litellm:status:
+    desc: Afficher le statut LiteLLM et les modèles disponibles
+    cmds:
+      - kubectl get pods -n platform -l app=litellm
+      - echo ""
+      - kubectl exec -n platform deployment/litellm --
+          curl -s http://localhost:4000/v1/models | python3 -m json.tool 2>/dev/null
+          || kubectl logs -n platform deployment/litellm --tail=20
+
+  demo:llm:
+    desc: "Test bout-en-bout : appels Gemini Flash + Ollama local via LiteLLM"
+    deps: [demo:sa]
+    cmds:
+      - kubectl delete pod demo-llm-test -n agents --ignore-not-found=true
+      - kubectl apply -f infra/k8s/agents/demo-llm-test.yaml
+      - |
+        for i in $(seq 60); do
+          phase=$(kubectl get pod demo-llm-test -n agents -o jsonpath='{.status.phase}' 2>/dev/null)
+          if echo "$phase" | grep -qE 'Succeeded|Failed'; then break; fi
+          sleep 3
+        done
+      - kubectl logs -n agents demo-llm-test
+      - kubectl delete pod demo-llm-test -n agents --ignore-not-found=true
+
+  # ── Sprint 2 complet ─────────────────────────────────────────────────────────
+
+  sprint2:
+    desc: Déployer et configurer LiteLLM (Sprint 2)
+    cmds:
+      - task: deploy:litellm:secret
+      - task: deploy:litellm
+
+  # ── OPA (Sprint 3) ───────────────────────────────────────────────────────────
+
+  deploy:opa:
+    desc: Déployer OPA dans platform (policy llm-allowlist)
+    cmds:
+      - kubectl apply -f infra/k8s/platform/opa.yaml
+      - kubectl wait deployment/opa -n platform
+          --for=condition=available --timeout=60s
+
+  opa:status:
+    desc: Afficher le statut OPA et tester la policy
+    cmds:
+      - kubectl get pods -n platform -l app=opa
+      - echo ""
+      - |
+        kubectl port-forward -n platform svc/opa 8181:8181 &
+        PF_PID=$!
+        sleep 2
+        echo "==> Test modèle autorisé (gemini-flash) :"
+        curl -s -X POST http://localhost:8181/v1/data/phaire/llm/allow \
+          -H 'Content-Type: application/json' \
+          -d '{"input":{"model":"gemini-flash"}}' | python3 -m json.tool
+        echo ""
+        echo "==> Test modèle bloqué (gpt-4o) :"
+        curl -s -X POST http://localhost:8181/v1/data/phaire/llm/allow \
+          -H 'Content-Type: application/json' \
+          -d '{"input":{"model":"gpt-4o"}}' | python3 -m json.tool
+        kill $PF_PID 2>/dev/null || true
+
+  # ── Langfuse (Sprint 3) ──────────────────────────────────────────────────────
+
+  deploy:langfuse:
+    desc: Déployer Langfuse dans platform (Sprint 3)
+    cmds:
+      - kubectl apply -f infra/k8s/platform/langfuse-db-init.yaml
+      - kubectl wait job/langfuse-db-init -n platform
+          --for=condition=complete --timeout=60s
+      - kubectl apply -f infra/k8s/platform/langfuse.yaml
+      - kubectl wait deployment/langfuse -n platform
+          --for=condition=available --timeout=180s
+
+  langfuse:status:
+    desc: Afficher le statut Langfuse
+    cmds:
+      - kubectl get pods -n platform -l app=langfuse
+
+  # ── Demo agent Python (Sprint 3) ─────────────────────────────────────────────
+
+  agent:build:
+    desc: Build l'image Docker du demo agent et l'importer dans k3d
+    cmds:
+      - docker build -t phaire/demo-agent:phase0 agents/demo/
+      - k3d image import phaire/demo-agent:phase0 --cluster phaire
+
+  demo:agent:
+    desc: "Lancer le demo agent (modèle autorisé : gemini-flash → OPA OK → LiteLLM → Langfuse)"
+    deps: [demo:sa]
+    cmds:
+      - kubectl delete job demo-agent -n agents --ignore-not-found=true
+      - kubectl apply -f infra/k8s/agents/demo-agent-job.yaml
+      - |
+        for i in $(seq 60); do
+          phase=$(kubectl get pod -n agents -l job-name=demo-agent \
+            -o jsonpath='{.items[0].status.phase}' 2>/dev/null)
+          if echo "$phase" | grep -qE 'Succeeded|Failed'; then break; fi
+          sleep 3
+        done
+      - kubectl logs -n agents -l job-name=demo-agent
+      - kubectl delete job demo-agent -n agents --ignore-not-found=true
+
+  demo:agent:blocked:
+    desc: "Lancer le demo agent avec modèle bloqué (gpt-4o → OPA KO → exit 1)"
+    deps: [demo:sa]
+    cmds:
+      - kubectl delete job demo-agent-blocked -n agents --ignore-not-found=true
+      - kubectl apply -f infra/k8s/agents/demo-agent-blocked.yaml
+      - |
+        for i in $(seq 30); do
+          phase=$(kubectl get pod -n agents -l job-name=demo-agent-blocked \
+            -o jsonpath='{.items[0].status.phase}' 2>/dev/null)
+          if echo "$phase" | grep -qE 'Succeeded|Failed'; then break; fi
+          sleep 3
+        done
+      - kubectl logs -n agents -l job-name=demo-agent-blocked
+      - kubectl delete job demo-agent-blocked -n agents --ignore-not-found=true
+
+  # ── Sprint 3 complet ─────────────────────────────────────────────────────────
+
+  sprint3:
+    desc: "Déployer OPA + Langfuse + demo agent Python (Sprint 3)"
+    cmds:
+      - task: deploy:opa
+      - task: deploy:langfuse
+      - task: agent:build
+      - task: demo:sa
+
+  # ── MCP Gateway (Sprint 4) ────────────────────────────────────────────────────
+
+  build:gateway:
+    desc: "Build + import dans k3d : MCP Gateway + Mock MCP Server"
+    cmds:
+      - docker build -t phaire/mcp-gateway:phase0 gateway/
+      - docker build -t phaire/mock-mcp-server:phase0 agents/mock-mcp-server/
+      - k3d image import phaire/mcp-gateway:phase0 phaire/mock-mcp-server:phase0
+          --cluster phaire
+
+  deploy:mock-mcp-server:
+    desc: Déployer le Mock MCP Server dans platform
+    cmds:
+      - kubectl apply -f infra/k8s/platform/mock-mcp-server.yaml
+      - kubectl wait deployment/mock-mcp-server -n platform
+          --for=condition=available --timeout=60s
+
+  deploy:mcp-gateway:
+    desc: Déployer le MCP Gateway dans platform
+    cmds:
+      - kubectl apply -f infra/k8s/platform/mcp-gateway-config.yaml
+      - kubectl apply -f infra/k8s/platform/mcp-gateway.yaml
+      - kubectl wait deployment/mcp-gateway -n platform
+          --for=condition=available --timeout=60s
+
+  mcp-gateway:status:
+    desc: Afficher le statut du MCP Gateway
+    cmds:
+      - kubectl get pods -n platform -l app=mcp-gateway
+      - echo ""
+      - kubectl get pods -n platform -l app=mock-mcp-server
+
+  demo:mcp:
+    desc: "Démo MCP Gateway : text__echo ✅ + data__query ✅ (secret injecté) + admin__purge ❌ (OPA)"
+    deps: [demo:sa]
+    cmds:
+      - task: agent:build
+      - kubectl delete job demo-mcp -n agents --ignore-not-found=true
+      - kubectl apply -f infra/k8s/agents/demo-mcp-job.yaml
+      - |
+        for i in $(seq 60); do
+          phase=$(kubectl get pod -n agents -l job-name=demo-mcp \
+            -o jsonpath='{.items[0].status.phase}' 2>/dev/null)
+          if echo "$phase" | grep -qE 'Succeeded|Failed'; then break; fi
+          sleep 3
+        done
+      - kubectl logs -n agents -l job-name=demo-mcp
+      - kubectl delete job demo-mcp -n agents --ignore-not-found=true
+
+  # ── Sprint 4 complet ──────────────────────────────────────────────────────────
+
+  sprint4:
+    desc: "Déployer MCP Gateway + Mock MCP Server (Sprint 4)"
+    cmds:
+      - task: build:gateway
+      - task: deploy:opa
+      - task: deploy:mock-mcp-server
+      - task: deploy:mcp-gateway
+
+  # ── Console (Sprint 5) ────────────────────────────────────────────────────────
+
+  build:console:
+    desc: "Build + import k3d : console backend (Spring Boot) + frontend (React)"
+    cmds:
+      - docker build -t phaire/console-backend:phase0 console/backend/
+      - docker build -t phaire/console-frontend:phase0 console/frontend/
+      - k3d image import phaire/console-backend:phase0 phaire/console-frontend:phase0
+          --cluster phaire
+
+  deploy:console:
+    desc: Déployer la console (DB init + backend + frontend)
+    cmds:
+      - kubectl apply -f infra/k8s/platform/console-db-init.yaml
+      - kubectl wait job/console-db-init -n platform
+          --for=condition=complete --timeout=60s
+      - kubectl apply -f infra/k8s/platform/console-backend.yaml
+      - kubectl wait deployment/console-backend -n platform
+          --for=condition=available --timeout=120s
+      - kubectl apply -f infra/k8s/platform/console-frontend.yaml
+      - kubectl wait deployment/console-frontend -n platform
+          --for=condition=available --timeout=60s
+
+  console:status:
+    desc: Afficher le statut de la console
+    cmds:
+      - kubectl get pods -n platform -l app=console-backend
+      - kubectl get pods -n platform -l app=console-frontend
+
+  console:open:
+    desc: "Port-forward la console sur http://localhost:8888"
+    cmds:
+      - kubectl port-forward -n platform svc/console-frontend 8888:80
+
+  console:logs:
+    desc: Afficher les logs du backend console
+    cmds:
+      - kubectl logs -n platform deployment/console-backend --follow
+
+  # ── Sprint 5 complet ──────────────────────────────────────────────────────────
+
+  sprint5:
+    desc: "Déployer la console React + Spring Boot (Sprint 5)"
+    cmds:
+      - task: build:console
+      - task: deploy:console

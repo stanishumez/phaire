@@ -1,0 +1,59 @@
+# LaTeX compilation artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Generated PDF (supprimer cette ligne pour versionner le livrable)
+# docs/architecture-ai-governance.pdf
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+.kube/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+
+# Node / React
+node_modules/
+dist/
+console/dist/
+console/build/
+
+# Gradle build artifacts
+.gradle/
+build/
+console/backend/.gradle/
+console/backend/build/
+.next/
+*.local
+
+# Secrets — ne jamais commiter
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+.env.local
+.env.*.local
+
+# CodeGraph index (généré localement)
+.understand-anything/
+
+# IDE
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

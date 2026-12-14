@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: langfuse-db-init
+  namespace: platform
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              psql postgresql://postgres:changeme-phase0@postgres:5432/postgres \
+                -c "SELECT 1 FROM pg_database WHERE datname='langfuse'" \
+                | grep -q 1 \
+                || psql postgresql://postgres:changeme-phase0@postgres:5432/postgres \
+                   -c "CREATE DATABASE langfuse;"
+              echo "langfuse database ready."

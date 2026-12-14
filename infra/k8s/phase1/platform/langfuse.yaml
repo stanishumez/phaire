@@ -1,0 +1,104 @@
+# Langfuse — Phase 1
+# Secrets créés hors manifeste via :
+#
+#   PGPASS=$(kubectl get secret postgres-root -n platform \
+#     -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)
+#
+#   kubectl create secret generic langfuse-secrets -n platform \
+#     --from-literal=DATABASE_URL="postgresql://postgres:${PGPASS}@postgres:5432/langfuse" \
+#     --from-literal=NEXTAUTH_SECRET=$(openssl rand -base64 32) \
+#     --from-literal=SALT=$(openssl rand -base64 32) \
+#     --from-literal=LANGFUSE_INIT_PROJECT_SECRET_KEY="sk-lf-$(openssl rand -hex 16)" \
+#     --from-literal=LANGFUSE_INIT_USER_PASSWORD=$(openssl rand -base64 16)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse
+  namespace: platform
+  labels:
+    app: langfuse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langfuse
+  template:
+    metadata:
+      labels:
+        app: langfuse
+    spec:
+      containers:
+        - name: langfuse
+          image: langfuse/langfuse:2
+          ports:
+            - containerPort: 3000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: langfuse-secrets
+                  key: DATABASE_URL
+            - name: NEXTAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: langfuse-secrets
+                  key: NEXTAUTH_SECRET
+            - name: SALT
+              valueFrom:
+                secretKeyRef:
+                  name: langfuse-secrets
+                  key: SALT
+            - name: LANGFUSE_INIT_PROJECT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: langfuse-secrets
+                  key: LANGFUSE_INIT_PROJECT_SECRET_KEY
+            - name: LANGFUSE_INIT_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: langfuse-secrets
+                  key: LANGFUSE_INIT_USER_PASSWORD
+            - name: NEXTAUTH_URL
+              value: "https://traces.phaire.example.com"
+            - name: LANGFUSE_INIT_ORG_ID
+              value: "phaire"
+            - name: LANGFUSE_INIT_ORG_NAME
+              value: "Phaire"
+            - name: LANGFUSE_INIT_PROJECT_ID
+              value: "demo"
+            - name: LANGFUSE_INIT_PROJECT_NAME
+              value: "demo-agent"
+            - name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY
+              value: "pk-lf-phaire"
+            - name: LANGFUSE_INIT_USER_EMAIL
+              value: "admin@example.com"
+            - name: LANGFUSE_INIT_USER_NAME
+              value: "Stanis"
+            - name: HOSTNAME
+              value: "0.0.0.0"
+          readinessProbe:
+            httpGet:
+              path: /api/public/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 768Mi
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse
+  namespace: platform
+spec:
+  selector:
+    app: langfuse
+  ports:
+    - port: 3000
+      targetPort: 3000

@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: console-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://postgres.platform.svc.cluster.local:5432/console}
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    defer-datasource-initialization: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      tracking-modes: cookie
+
+phaire:
+  console:
+    rp-id: ${RP_ID:localhost}
+    rp-name: Phaire Console
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
+    admin-bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+  openbao:
+    url: ${OPENBAO_URL:http://openbao.platform.svc.cluster.local:8200}
+  litellm:
+    url: ${LITELLM_URL:http://litellm.platform.svc.cluster.local:4000}
+  opa:
+    url: ${OPA_URL:http://opa.platform.svc.cluster.local:8181}
+  langfuse:
+    url: ${LANGFUSE_URL:http://langfuse.platform.svc.cluster.local:3000}
+  mcp-gateway:
+    url: ${MCP_GATEWAY_URL:http://mcp-gateway.platform.svc.cluster.local:3100}
+  n8n:
+    api-token: ${N8N_API_TOKEN:}
+  retention:
+    cron: ${RETENTION_CRON:0 0 2 * * *}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+

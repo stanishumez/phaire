@@ -1,0 +1,73 @@
+# Namespace agents — politique zero-trust
+# Règle de base : tout est interdit. Seules les exceptions explicites ci-dessous sont autorisées.
+# Objectif clé : un agent ne peut PAS appeler un provider LLM directement (OpenAI, Anthropic…)
+# il doit obligatoirement passer par LiteLLM dans le namespace platform.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: agents
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# DNS — nécessaire pour toute résolution de nom dans le cluster
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: agents
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# Accès sortant vers les seuls points d'entrée gouvernés du namespace platform.
+# Miroir des règles d'ingress de network-policies/platform.yaml (défense en profondeur).
+#   MCP Gateway (3100), LiteLLM (4000), OpenBao (8200)
+# Exclus : console-backend, OPA, Langfuse, Postgres, serveurs MCP upstream.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-to-platform
+  namespace: agents
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: mcp-gateway
+      ports:
+        - port: 3100
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: litellm
+      ports:
+        - port: 4000
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+      ports:
+        - port: 8200
+          protocol: TCP

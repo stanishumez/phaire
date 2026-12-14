@@ -1,0 +1,42 @@
+# OpenBao — Phase 1 (standalone, stockage persistant, unseal manuel)
+# Init : bao operator init -key-shares=3 -key-threshold=2
+# Stocker les unseal keys dans un gestionnaire de mots de passe (pas dans k8s).
+# Au redémarrage du pod : bao operator unseal (2x)
+
+server:
+  dev:
+    enabled: false
+
+  standalone:
+    enabled: true
+    config: |
+      ui = false
+
+      listener "tcp" {
+        tls_disable = 1
+        address     = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+
+      storage "file" {
+        path = "/openbao/data"
+      }
+
+  dataStorage:
+    enabled: true
+    size: 1Gi
+    storageClass: local-path
+
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+
+injector:
+  enabled: false
+
+ui:
+  enabled: false

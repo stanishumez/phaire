@@ -1,0 +1,27 @@
+# OpenBao — Phase 0 (mode dev, in-memory, unsealed automatiquement)
+# Phase 1 : passer en mode standalone avec stockage persistant et auto-unseal cloud KMS
+
+server:
+  dev:
+    enabled: true
+    devRootToken: "root"   # Phase 0 uniquement — remplacer par unseal proper en Phase 1
+
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+
+  # Pas de PVC nécessaire en dev mode (stockage in-memory)
+  dataStorage:
+    enabled: false
+
+# L'injector sidecar n'est pas utilisé en Phase 0 (appels API directs)
+# Phase 1 : activer pour l'injection via Secrets CSI
+injector:
+  enabled: false
+
+ui:
+  enabled: false

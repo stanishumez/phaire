@@ -1,0 +1,142 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opa-policy
+  namespace: platform
+data:
+  llm-allowlist.rego: |
+    package phaire.llm
+
+    import rego.v1
+
+    allowed_models := {"gemini-flash", "local"}
+
+    default allow := false
+
+    allow if {
+      input.model in allowed_models
+    }
+
+    deny_reason := sprintf("Model '%v' is not in the allowlist %v", [input.model, allowed_models]) if {
+      not input.model in allowed_models
+    }
+  # Source : policies/mcp-allowlist.rego (ADR-012) — garder synchronisé
+  mcp-allowlist.rego: |
+    package phaire.mcp
+
+    import rego.v1
+
+    # ADR-012 — structured decision for tools/call, visible list for tools/list.
+
+    active_statuses := {"APPROVED", "PRODUCTION"}
+
+    legacy_allowlist := {
+    	"agents/demo-agent": {"text__echo", "data__query"},
+    }
+
+    tool_allowed(name) if {
+    	input.agent_id
+    	input.agent_status in active_statuses
+    	name in input.allowed_tools
+    }
+
+    tool_allowed(name) if {
+    	not input.agent_id
+    	key := sprintf("%v/%v", [input.namespace, input.service_account])
+    	name in legacy_allowlist[key]
+    }
+
+    default allow := false
+
+    allow if tool_allowed(input.tool)
+
+    default require_hitl := false
+
+    require_hitl if input.hitl_by_default
+
+    reasons contains sprintf("agent status '%v' is not active", [input.agent_status]) if {
+    	input.agent_id
+    	not input.agent_status in active_statuses
+    }
+
+    reasons contains sprintf("tool '%v' is not in the agent's allowedTools", [input.tool]) if {
+    	input.agent_id
+    	not input.tool in input.allowed_tools
+    }
+
+    reasons contains sprintf("tool '%v' not allowed for %v/%v", [input.tool, input.namespace, input.service_account]) if {
+    	not input.agent_id
+    	not allow
+    }
+
+    reasons contains "HITL required by tool registry" if input.hitl_by_default
+
+    decision := {"allow": allow, "require_hitl": require_hitl, "reasons": reasons}
+
+    visible_tools contains name if {
+    	some name in input.tools
+    	tool_allowed(name)
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opa
+  namespace: platform
+  labels:
+    app: opa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opa
+  template:
+    metadata:
+      labels:
+        app: opa
+    spec:
+      containers:
+        - name: opa
+          image: openpolicyagent/opa:latest-static
+          args:
+            - run
+            - --server
+            - --addr=0.0.0.0:8181
+            - --log-level=info
+            - /policies/llm-allowlist.rego
+            - /policies/mcp-allowlist.rego
+          ports:
+            - containerPort: 8181
+          volumeMounts:
+            - name: policies
+              mountPath: /policies
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8181
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 50m
+            limits:
+              memory: 128Mi
+              cpu: 200m
+      volumes:
+        - name: policies
+          configMap:
+            name: opa-policy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opa
+  namespace: platform
+spec:
+  selector:
+    app: opa
+  ports:
+    - port: 8181
+      targetPort: 8181

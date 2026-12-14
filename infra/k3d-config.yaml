@@ -1,0 +1,14 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: phaire
+servers: 1
+agents: 1
+options:
+  k3s:
+    extraArgs:
+      # Traefik et ServiceLB inutiles en Phase 0 — tout passe par port-forward ou ClusterIP
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+      - arg: --disable=servicelb
+        nodeFilters: [server:*]

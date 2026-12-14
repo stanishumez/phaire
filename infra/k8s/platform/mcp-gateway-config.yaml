@@ -1,0 +1,60 @@
+# Phase 0 — depuis ADR-012, la liste "tools" n'est lue que si consoleUrl est absent ;
+# avec consoleUrl, les outils viennent du registre de la console (/tools).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-gateway-config
+  namespace: platform
+data:
+  config.json: |
+    {
+      "opaUrl": "http://opa.platform.svc.cluster.local:8181",
+      "openBaoUrl": "http://openbao.platform.svc.cluster.local:8200",
+      "openBaoToken": "root",
+      "consoleUrl": "http://console-backend.platform.svc.cluster.local:8080",
+      "tools": [
+        {
+          "name": "text__echo",
+          "description": "Echo a message back",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "message": { "type": "string", "description": "Message to echo" }
+            },
+            "required": ["message"]
+          },
+          "upstream": "http://mock-mcp-server.platform.svc.cluster.local:3200/mcp"
+        },
+        {
+          "name": "data__query",
+          "description": "Query the mock database",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "query": { "type": "string", "description": "Query string" },
+              "_auth_token": { "type": "string" }
+            },
+            "required": ["query", "_auth_token"]
+          },
+          "upstream": "http://mock-mcp-server.platform.svc.cluster.local:3200/mcp",
+          "secretInjection": {
+            "vaultPath": "secret/data/mock-db",
+            "paramName": "_auth_token",
+            "vaultKey": "token"
+          }
+        },
+        {
+          "name": "admin__purge",
+          "description": "Purge all records — admin only",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "target": { "type": "string", "description": "Resource to purge" }
+            },
+            "required": ["target"]
+          },
+          "upstream": "http://mock-mcp-server.platform.svc.cluster.local:3200/mcp",
+          "hitlRequired": true
+        }
+      ]
+    }
