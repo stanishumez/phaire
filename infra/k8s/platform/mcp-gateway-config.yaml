@@ -10,7 +10,7 @@ data:
     {
       "opaUrl": "http://opa.platform.svc.cluster.local:8181",
       "openBaoUrl": "http://openbao.platform.svc.cluster.local:8200",
-      "openBaoToken": "root",
+      "openBaoRole": "mcp-gateway",
       "consoleUrl": "http://console-backend.platform.svc.cluster.local:8080",
       "tools": [
         {
@@ -38,7 +38,7 @@ data:
           },
           "upstream": "http://mock-mcp-server.platform.svc.cluster.local:3200/mcp",
           "secretInjection": {
-            "vaultPath": "secret/data/mock-db",
+            "vaultPath": "secret/data/tools/mock-db",
             "paramName": "_auth_token",
             "vaultKey": "token"
           }

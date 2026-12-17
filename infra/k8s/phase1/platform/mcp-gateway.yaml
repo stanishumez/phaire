@@ -9,14 +9,24 @@
 #     --from-literal=config.json='{
 #       "opaUrl": "http://opa.platform.svc.cluster.local:8181",
 #       "openBaoUrl": "http://openbao.platform.svc.cluster.local:8200",
-#       "openBaoToken": "<BAO_ROOT_TOKEN>",
+#       "openBaoRole": "mcp-gateway",
 #       "consoleUrl": "http://console-backend.platform.svc.cluster.local:8080"
 #     }'
 #
+# Aucun token OpenBao dans cette config : la gateway se connecte avec son compte de service
+# et ne peut lire que secret/data/tools/* (ADR-017, voir openbao-configure-phase1.sh).
+#
 # Valeurs des outils démo à saisir dans la console (anciennement dans config.json) :
 #   text__echo   upstream http://mock-mcp-server.platform.svc.cluster.local:3200/mcp
-#   data__query  idem, secret : secret/data/mock-db / clé token / paramètre _auth_token
+#   data__query  idem, secret : secret/data/tools/mock-db / clé token / paramètre _auth_token
 #   admin__purge idem, HITL par défaut
+# Compte de service : identité de la gateway auprès d'OpenBao (auth Kubernetes, ADR-017)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-gateway
+  namespace: platform
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,6 +44,7 @@ spec:
       labels:
         app: mcp-gateway
     spec:
+      serviceAccountName: mcp-gateway
       containers:
         - name: mcp-gateway
           image: ghcr.io/stanishumez/mcp-gateway:phase1

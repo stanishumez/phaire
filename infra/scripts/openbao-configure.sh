@@ -46,13 +46,27 @@ bao write auth/kubernetes/role/demo-agent \
   policies=demo-agent \
   ttl=1h
 
-echo "==> KV secret mock-db (injecté par le MCP Gateway dans data__query)"
+echo "==> KV secret tools/mock-db (injecté par le MCP Gateway dans data__query)"
 bao secrets enable -path=secret kv-v2 2>/dev/null && echo "   kv-v2 activé" || echo "   kv-v2 déjà activé"
-bao kv put secret/mock-db token="mock-db-secret-phase0"
+bao kv put secret/tools/mock-db token="mock-db-secret-phase0"
+
+echo "==> Policy mcp-gateway (lecture seule des secrets d'outils, ADR-017)"
+bao policy write mcp-gateway - <<'POLICY'
+path "secret/data/tools/*" {
+  capabilities = ["read"]
+}
+POLICY
+
+bao write auth/kubernetes/role/mcp-gateway \
+  bound_service_account_names=mcp-gateway \
+  bound_service_account_namespaces=platform \
+  policies=mcp-gateway \
+  ttl=1h
 
 echo ""
 echo "OpenBao configuré :"
 echo "  • Auth Kubernetes activée"
 echo "  • Dynamic secrets PostgreSQL : rôle demo-agent (TTL 15m)"
 echo "  • Kubernetes role : SA demo-agent/agents → policy demo-agent"
-echo "  • KV secret : secret/mock-db (token MCP Gateway Sprint 4)"
+echo "  • KV secret : secret/tools/mock-db"
+echo "  • Kubernetes role : SA mcp-gateway/platform → policy mcp-gateway (lecture secret/data/tools/*)"

@@ -118,6 +118,7 @@ alternatives considered and the consequences. A few entry points:
 - [ADR-012](docs/decisions/ADR-012-registre-outils-source-verite-gateway.en.md): the console's tool registry as the gateway's source of truth, failing closed
 - [ADR-015](docs/decisions/ADR-015-positionnement-harnais-agents.en.md): what remains useful if agent harnesses become perfect
 - [ADR-016](docs/decisions/ADR-016-open-source-apache2-perimetre-public.en.md): why and how this project is published
+- [ADR-017](docs/decisions/ADR-017-droits-cles-derriere-gateway.en.md): what the gateway cannot do about an overly permissive key, and what it does about its own
 
 ADRs are available in English and French ([index](docs/decisions/README.md)); other technical notes are in French. Code, API and UI are English-first.
 
@@ -131,6 +132,12 @@ Read these before trusting it with anything that matters.
   models exist) plus network policies that block direct access to providers. The OPA model policy
   is consulted by the demo agent itself, which shows the policy but is not an enforcement point.
   Wiring LiteLLM to OPA is the next step.
+- **The gateway does not reduce what a key can do.** It decides who may use a tool's key and
+  when (the agent never sees it), but an allowed call runs with all the key's rights at the
+  called service. Give each key the least privilege at the source, prefer short-lived
+  credentials from OpenBao, and note that all agents share a tool's key for now (ADR-017).
+  The gateway itself reads OpenBao with its Kubernetes service account, limited to
+  `secret/data/tools/*`.
 - **Network policies are part of the security model.** Some internal endpoints (agent
   resolution, human-approval submission, tool registry) have no token and rely on Kubernetes
   network policies and the console's reverse proxy (ADR-006). Without a CNI that enforces network

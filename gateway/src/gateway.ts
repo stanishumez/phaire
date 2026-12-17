@@ -172,8 +172,7 @@ export function createGatewayServer(
         args = await injectSecret(
           args,
           toolConfig.secretInjection,
-          config.openBaoUrl,
-          config.openBaoToken,
+          { url: config.openBaoUrl, role: config.openBaoRole, token: config.openBaoToken },
         );
         secretSpan?.end({ output: { injected: toolConfig.secretInjection.paramName } });
       } catch (err) {

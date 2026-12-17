@@ -26,7 +26,7 @@ export function GatewayRoutingFields({ value, requiresSecret, inputCls, onChange
             <label className="block text-xs text-gray-400 mb-1">{t("routing.vaultPath")}</label>
             <input className={inputCls} required value={value.secretVaultPath ?? ""}
               onChange={(e) => onChange({ secretVaultPath: e.target.value })}
-              placeholder="secret/data/mock-db" />
+              placeholder="secret/data/tools/mock-db" />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-1">{t("routing.secretKey")}</label>

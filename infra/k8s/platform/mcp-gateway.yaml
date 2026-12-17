@@ -1,5 +1,12 @@
 # MCP Gateway — firewall d'outils + injection de secrets
 # Les agents ne connaissent QUE cette URL, jamais les serveurs MCP directement.
+# Compte de service : identité de la gateway auprès d'OpenBao (auth Kubernetes, ADR-017)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-gateway
+  namespace: platform
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,6 +24,7 @@ spec:
       labels:
         app: mcp-gateway
     spec:
+      serviceAccountName: mcp-gateway
       containers:
         - name: mcp-gateway
           image: phaire/mcp-gateway:phase0

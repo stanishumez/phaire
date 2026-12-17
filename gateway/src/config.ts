@@ -27,7 +27,10 @@ export interface LegacyToolConfig {
 export interface GatewayConfig {
   opaUrl: string;
   openBaoUrl: string;
-  openBaoToken: string;
+  /** Rôle d'auth Kubernetes OpenBao (ADR-017). Prioritaire sur openBaoToken. */
+  openBaoRole?: string;
+  /** Token statique : développement local hors Kubernetes uniquement. */
+  openBaoToken?: string;
   consoleUrl?: string;
   tools?: LegacyToolConfig[];
 }

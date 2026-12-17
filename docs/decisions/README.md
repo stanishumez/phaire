@@ -20,3 +20,4 @@ Each significant choice is recorded here with its context, the alternatives cons
 | [ADR-014](ADR-014-api-erreurs-codes-stables.en.md) | API errors with stable codes, a language-independent API | Accepted | [FR](ADR-014-api-erreurs-codes-stables.md) |
 | [ADR-015](ADR-015-positionnement-harnais-agents.en.md) | Positioning relative to agent harnesses — Phaire as the source of policy, harnesses as secondary enforcement points | Proposed | [FR](ADR-015-positionnement-harnais-agents.md) |
 | [ADR-016](ADR-016-open-source-apache2-perimetre-public.en.md) | Open source release under Apache 2.0, public perimeter and a repository with fresh history | Proposed | [FR](ADR-016-open-source-apache2-perimetre-public.md) |
+| [ADR-017](ADR-017-droits-cles-derriere-gateway.en.md) | Rights of the keys behind the gateway — least privilege for the gateway and at the source | Accepted (§1), proposed (§2–4) | [FR](ADR-017-droits-cles-derriere-gateway.md) |

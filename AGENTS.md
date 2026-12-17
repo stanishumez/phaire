@@ -17,7 +17,7 @@ and which rules must not be broken. The reasons behind each rule are in `docs/de
 | `agents` | Demo agent and mock MCP server used by the scenarios | Python, TypeScript |
 | `infra/k8s/platform` | Local k3d stack (throwaway credentials) | Kubernetes |
 | `infra/k8s/phase1` | Single-node k3s stack (secrets created imperatively) | Kubernetes |
-| `docs/decisions` | Architecture decision records ADR-001 … ADR-016 (`*.en.md` English, `*.md` French original) | Markdown |
+| `docs/decisions` | Architecture decision records ADR-001 … ADR-017 (`*.en.md` English, `*.md` French original) | Markdown |
 
 Backend layers (`org.humez.phaire.console`): `domain` (models, repository interfaces, no Spring),
 `application` (one use case per class), `infrastructure` (persistence, security, OPA/OpenBao
@@ -45,7 +45,9 @@ End-to-end scenarios run on a local k3d cluster through `Taskfile.yml` (`task --
   (ADR-015).
 - **Secrets never reach the agent.** The gateway reads them from OpenBao at call time and
   injects them into the upstream call. No secret in git, `.env` files, logs, traces or API
-  responses. Kubernetes secrets are created with `kubectl create secret`.
+  responses. Kubernetes secrets are created with `kubectl create secret`. The gateway logs in to
+  OpenBao with its service account and may only read `secret/data/tools/*`: never give it a
+  broader token (ADR-017).
 - **No usable default credentials.** A missing password or token disables the corresponding
   login; never add a fallback value.
 - **Internal endpoints stay internal.** `/api/agents/resolve/**`, `/api/hitl/requests` (submit
