@@ -122,6 +122,28 @@ alternatives considered and the consequences. A few entry points:
 
 ADRs are available in English and French ([index](docs/decisions/README.md)); other technical notes are in French. Code, API and UI are English-first.
 
+## Related projects
+
+Phaire is not alone in treating agents as governed identities with controls outside the agent.
+How it relates to some of the projects and products in this space (as of December 2026):
+
+- **[Unity Catalog](https://github.com/unitycatalog/unitycatalog)** (open source, LF AI & Data):
+  a catalogue for data and AI assets (tables, volumes, functions, models) that governs who may
+  read what, vends short-lived storage credentials, and is adding a business ontology served to
+  agents over MCP. It governs the data an agent reads; Phaire governs whether an agent may act.
+  The two compose: Unity Catalog can sit behind the MCP Gateway as a governed tool, and its
+  credential vending is the pattern ADR-017 recommends for keys behind the gateway.
+- **Cloud platforms.** Databricks Unity AI Gateway registers MCP servers as Unity Catalog
+  securables and routes model and tool traffic through one gateway. Amazon Bedrock AgentCore
+  puts a gateway with Cedar policies in front of tools and gives agents their own identities.
+  Microsoft Entra Agent ID gives each agent an identity with a human sponsor, lifecycle and
+  conditional access. They converge on the same ideas, often with deeper integration, within
+  their own ecosystem; several of these features are still in preview.
+
+Phaire's angle is different: self-hosted, independent of any cloud and agent runtime, built
+from open components (OPA, OpenBao, LiteLLM, Langfuse), with the reasoning published. Its aim is
+to make the architecture visible and reusable, not to replace these products.
+
 ## Known limitations and security assumptions
 
 This is an experimental architecture, run as a personal MVP on a single-node k3s cluster.
