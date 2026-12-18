@@ -76,6 +76,26 @@ flowchart LR
 | **n8n nodes** (`n8n-nodes/`) | Run n8n workflows as governed agents. | Built |
 | LiteLLM, OPA, OpenBao, Langfuse, Kubernetes | Model gateway, policy engine, secrets, observability, isolation. | Integrated, unmodified |
 
+### Roles, not products
+
+Phaire is a set of roles. Each is filled by one component today, and each can be filled by
+another without changing the architecture:
+
+| Role | Question it answers | In Phaire today | Alternatives |
+|---|---|---|---|
+| Inventory and lifecycle | Which agents and tools exist, who answers for them? | Console (catalogue, tool registry) | Microsoft Entra Agent ID, Databricks Unity AI Gateway registry |
+| Policy decision | May this agent do this, now? | OPA (Rego) | Cedar (e.g. Amazon Bedrock AgentCore Policy), OpenFGA |
+| Tool enforcement point | Where is the decision imposed on tool calls? | MCP Gateway | Bedrock AgentCore Gateway, Unity AI Gateway, any MCP gateway with external decision and secret injection |
+| Model enforcement point | Which models, at what cost? | LiteLLM | Envoy AI Gateway, Kong AI Gateway |
+| Credentials | Which key is actually used, for how long? | OpenBao | HashiCorp Vault, cloud secret managers and short-lived cloud credentials, Unity Catalog credential vending for data |
+| Network boundary | Can the agent bypass the gateways? | Kubernetes NetworkPolicy | Cilium policies, service mesh, cloud egress controls |
+| Evidence | What happened, recorded by whom? | Langfuse traces, console audit | Any OpenTelemetry backend, SIEM |
+| Human oversight | Who approves sensitive actions? | Console HITL queue | Harness approval prompts as an early, non-binding layer (ADR-015) |
+
+Whatever fills them, four properties must hold: decisions are enforced outside the agent, the
+system fails closed, credentials are short-lived and least-privilege (ADR-017), and the evidence
+is kept by a party other than the agent that acted.
+
 ## Demo
 
 ![Overview: control chain, agent fleet, tool registry and pending human decisions](docs/screenshots/01-dashboard-light.png)
